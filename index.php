@@ -2,7 +2,20 @@
 <?php
 session_start();
 
-$nama = $_COOKIE['nama_pemohon'] ?? '';
+// Ambil mesej daripada Session
+$mesej = $_SESSION['mesej'] ?? "";
+$jenis = $_SESSION['jenis'] ?? "";
+
+// Ambil maklumat pemohon
+$pemohon = $_SESSION['pemohon'] ?? null;
+
+// Padam Session selepas dipaparkan
+unset($_SESSION['mesej']);
+unset($_SESSION['jenis']);
+unset($_SESSION['pemohon']);
+
+// Ambil nama daripada Cookies
+$nama_cookie = $_COOKIE['nama_pemohon'] ?? "";
 ?>
 
 <!DOCTYPE html>
@@ -11,141 +24,145 @@ $nama = $_COOKIE['nama_pemohon'] ?? '';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Borang Permohonan Pelajar</title>
+    <title>Borang Permohonan</title>
 
+    <!-- Bootstrap -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 
     <style>
         body {
-            background: #edf3eb;
+            background-color: #eaf2e5;
             font-family: Arial, sans-serif;
-            color: #354b3d;
         }
 
-        .form-card {
+        .container-box {
             max-width: 650px;
             margin: 50px auto;
+            padding: 30px;
             background: white;
-            padding: 35px;
-            border-radius: 20px;
-            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
         }
 
-        .header {
-            background: #52765c;
-            color: white;
-            padding: 25px;
-            border-radius: 15px;
+        h2 {
+            color: #456b45;
             text-align: center;
             margin-bottom: 25px;
         }
 
-        .form-control, .form-select {
-            border-radius: 10px;
-            padding: 11px;
+        h5 {
+            color: #456b45;
         }
 
         .btn-submit {
-            background: #52765c;
+            background-color: #557c55;
             color: white;
-            border: none;
-            padding: 12px;
-            border-radius: 10px;
-            width: 100%;
         }
 
         .btn-submit:hover {
-            background: #385b43;
+            background-color: #3e613e;
             color: white;
-        }
-
-        label {
-            font-weight: bold;
-            margin-bottom: 7px;
         }
     </style>
 </head>
 
 <body>
 
-<div class="container">
+<div class="container-box">
 
-    <div class="form-card">
+    <h2>Borang Permohonan</h2>
 
-        <div class="header">
-            <h2>Borang Permohonan</h2>
-            <p class="mb-0">Aktiviti Pelajar</p>
+    <!-- Paparan mesej -->
+    <?php if (!empty($mesej)) { ?>
+
+        <div class="alert alert-<?php echo htmlspecialchars($jenis); ?>">
+            <h5><?php echo htmlspecialchars($mesej); ?></h5>
+            <?php if ($pemohon) { ?>
+                Data anda telah berjaya disimpan ke dalam sistem.
+            <?php } ?>
         </div>
 
-        <?php if (isset($_SESSION['mesej'])): ?>
-            <div class="alert alert-info">
-                <?= htmlspecialchars($_SESSION['mesej']) ?>
-            </div>
-            <?php unset($_SESSION['mesej']); ?>
-        <?php endif; ?>
+        <!-- Paparan maklumat pemohon -->
+        <?php if ($pemohon) { ?>
 
-        <form action="proses.php" method="POST">
+            <h5 class="mb-3">Maklumat Pemohon</h5>
 
-            <div class="mb-3">
-                <label>Nama Penuh</label>
-                <input type="text" name="nama"
-                class="form-control"
-                value="<?= htmlspecialchars($nama) ?>"
-                placeholder="Masukkan nama penuh" required>
-            </div>
+            <table class="table table-bordered">
+                <tr>
+                    <th>Nama</th>
+                    <td><?php echo htmlspecialchars($pemohon['nama']); ?></td>
+                </tr>
 
-            <div class="mb-3">
-                <label>Nombor Matrik</label>
-                <input type="text" name="matrik"
-                class="form-control"
-                placeholder="Contoh: 15DDT24F1001" required>
-            </div>
+                <tr>
+                    <th>No. Matrik</th>
+                    <td><?php echo htmlspecialchars($pemohon['matrik']); ?></td>
+                </tr>
 
-            <div class="mb-3">
-                <label>Kelas</label>
-                <input type="text" name="kelas"
-                class="form-control"
-                placeholder="Masukkan kelas" required>
-            </div>
+                <tr>
+                    <th>Kelas</th>
+                    <td><?php echo htmlspecialchars($pemohon['kelas']); ?></td>
+                </tr>
 
-            <div class="mb-3">
-                <label>Email</label>
-                <input type="email" name="email"
-                class="form-control"
-                placeholder="nama@email.com" required>
-            </div>
+                <tr>
+                    <th>Email</th>
+                    <td><?php echo htmlspecialchars($pemohon['email']); ?></td>
+                </tr>
 
-            <div class="mb-3">
-                <label>Nama Aktiviti</label>
-                <select name="aktiviti" class="form-select" required>
-                    <option value="">-- Pilih Aktiviti --</option>
-                    <option value="Sukan">Sukan</option>
-                    <option value="Kebudayaan">Kebudayaan</option>
-                    <option value="Kesukarelawanan">Kesukarelawanan</option>
-                    <option value="Akademik">Akademik</option>
-                </select>
-            </div>
+                <tr>
+                    <th>Nama Aktiviti</th>
+                    <td><?php echo htmlspecialchars($pemohon['aktiviti']); ?></td>
+                </tr>
 
-            <div class="mb-4">
-                <label>Sebab Permohonan</label>
-                <textarea name="sebab"
-                class="form-control"
-                rows="4"
-                placeholder="Nyatakan sebab permohonan anda..."
-                required></textarea>
-            </div>
+                <tr>
+                    <th>Sebab Permohonan</th>
+                    <td><?php echo htmlspecialchars($pemohon['sebab']); ?></td>
+                </tr>
+            </table>
 
-            <button type="submit" class="btn-submit">
-                Hantar Permohonan
-            </button>
+        <?php } ?>
 
-        </form>
+    <?php } ?>
 
-        <p class="text-center mt-4 text-muted small">
-            Sistem Permohonan Aktiviti Pelajar
-        </p>
+    <!-- Borang permohonan -->
+    <form action="proses.php" method="POST">
 
-    </div>
+        <div class="mb-3">
+            <label class="form-label">Nama Penuh</label>
+            <input type="text" name="nama" class="form-control"
+            value="<?php echo htmlspecialchars($nama_cookie); ?>" required>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">No. Matrik</label>
+            <input type="text" name="matrik" class="form-control" required>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Kelas</label>
+            <input type="text" name="kelas" class="form-control" required>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Email</label>
+            <input type="email" name="email" class="form-control" required>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Nama Aktiviti</label>
+            <input type="text" name="aktiviti" class="form-control" required>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Sebab Permohonan</label>
+            <textarea name="sebab" class="form-control" rows="4" required></textarea>
+        </div>
+
+        <button type="submit" class="btn btn-submit w-100">
+            Hantar Permohonan
+        </button>
+
+    </form>
+
 </div>
 
 </body>
