@@ -1,96 +1,150 @@
 
 <?php
+
 session_start();
 
-// Sambungan database MySQL
-$conn = new mysqli("localhost", "root", "", "db_aktiviti");
+// Sambungan database
+$conn = new mysqli("localhost", "root", "", "db_permohonan");
 
-// Semak sambungan database
 if ($conn->connect_error) {
-    die("Sambungan database gagal: " . $conn->connect_error);
+    die("Connection failed: " . $conn->connect_error);
 }
 
-// Pastikan borang dihantar menggunakan POST
-if ($_SERVER["REQUEST_METHOD"] != "POST") {
-    header("Location: index.php");
-    exit();
-}
+$conn->set_charset("utf8mb4");
 
-// Ambil maklumat daripada borang
+// Ambil data daripada borang
 $nama = trim($_POST['nama'] ?? '');
-$matrik = trim($_POST['matrik'] ?? '');
-$kelas = trim($_POST['kelas'] ?? '');
+$no_ic = trim($_POST['no_ic'] ?? '');
 $email = trim($_POST['email'] ?? '');
-$aktiviti = trim($_POST['aktiviti'] ?? '');
-$sebab = trim($_POST['sebab'] ?? '');
+$tujuan = trim($_POST['tujuan'] ?? '');
+$tarikh = trim($_POST['tarikh'] ?? '');
+$tempoh = trim($_POST['tempoh'] ?? '');
 
-// Semak ruangan kosong
-if (
-    $nama == '' || $matrik == '' ||
-    $kelas == '' || $email == '' ||
-    $aktiviti == '' || $sebab == ''
-) {
-    $_SESSION['mesej'] = "Sila lengkapkan semua ruangan!";
-    $_SESSION['jenis'] = "danger";
+// Kumpulkan data
+$data = [
+    'nama' => $nama,
+    'no_ic' => $no_ic,
+    'email' => $email,
+    'tujuan' => $tujuan,
+    'tarikh' => $tarikh,
+    'tempoh' => $tempoh
+];
+
+// Validasi PHP
+$errors = [];
+
+// Nama
+if ($nama == '') {
+    $errors['nama'] = "Sila isi nama penuh.";
+}
+
+// IC
+if ($no_ic == '') {
+    $errors['no_ic'] = "Sila isi nombor kad pengenalan.";
+} elseif (!ctype_digit($no_ic)) {
+    $errors['no_ic'] = "Nombor kad pengenalan mestilah angka semata-mata.";
+} elseif (strlen($no_ic) != 12) {
+    $errors['no_ic'] = "Nombor kad pengenalan mestilah 12 digit.";
+}
+
+// Email
+if ($email == '') {
+    $errors['email'] = "Sila isi alamat e-mel.";
+} elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    $errors['email'] = "E-mel anda tidak lengkap atau tidak sah.";
+}
+
+// Tujuan
+if ($tujuan == '') {
+    $errors['tujuan'] = "Sila nyatakan tujuan peminjaman.";
+}
+
+// Tarikh
+$date = DateTime::createFromFormat('!Y-m-d', $tarikh);
+
+if ($tarikh == '') {
+    $errors['tarikh'] = "Sila isi tarikh peminjaman.";
+} elseif (!$date || $date->format('Y-m-d') !== $tarikh) {
+    $errors['tarikh'] = "Sila masukkan tarikh yang sah dalam format YYYY-MM-DD.";
+}
+
+// Tempoh
+if ($tempoh == '') {
+    $errors['tempoh'] = "Sila isi tempoh peminjaman.";
+}
+
+// Jika terdapat kesalahan
+if (!empty($errors)) {
+
+    $_SESSION['errors'] = $errors;
+    $_SESSION['old'] = $data;
 
     header("Location: index.php");
     exit();
+
 }
 
-// Masukkan data ke dalam MySQL
-$stmt = $conn->prepare(
-    "INSERT INTO permohonan
-    (nama, matrik, kelas, email, aktiviti, sebab)
-    VALUES (?, ?, ?, ?, ?, ?)"
+// 1. Simpan dalam Session
+$_SESSION['permohonan'] = $data;
+
+// 2. Simpan dalam Cookies
+setcookie(
+    'permohonan',
+    json_encode($data),
+    time() + 120,
+    '/'
 );
 
-$stmt->bind_param(
-    "ssssss",
-    $nama,
-    $matrik,
-    $kelas,
-    $email,
-    $aktiviti,
-    $sebab
+// 3. Simpan dalam MySQL
+$check = $conn->query(
+    "SELECT id FROM permohonan WHERE id = 1"
 );
 
-// Semak proses penyimpanan
-if ($stmt->execute()) {
+if ($check->num_rows == 0) {
 
-    // Simpan nama dalam Cookies selama 7 hari
-    setcookie(
-        "nama_pemohon",
-        $nama,
-        time() + (7 * 24 * 60 * 60),
-        "/"
+    // INSERT kali pertama
+    $stmt = $conn->prepare(
+        "INSERT INTO permohonan
+        (id, nama, no_ic, email, tujuan, tarikh, tempoh)
+        VALUES (1, ?, ?, ?, ?, ?, ?)"
     );
-
-    // Simpan maklumat dalam Session
-    $_SESSION['pemohon'] = [
-        'nama' => $nama,
-        'matrik' => $matrik,
-        'kelas' => $kelas,
-        'email' => $email,
-        'aktiviti' => $aktiviti,
-        'sebab' => $sebab
-    ];
-
-    $_SESSION['mesej'] = "Permohonan Berjaya!";
-    $_SESSION['jenis'] = "success";
 
 } else {
 
-    $_SESSION['mesej'] = "Permohonan gagal dihantar. Sila cuba lagi.";
-    $_SESSION['jenis'] = "danger";
+    // UPDATE jika rekod sudah wujud
+    $stmt = $conn->prepare(
+        "UPDATE permohonan
+        SET nama = ?,
+            no_ic = ?,
+            email = ?,
+            tujuan = ?,
+            tarikh = ?,
+            tempoh = ?
+        WHERE id = 1"
+    );
 
 }
 
-// Kembali ke index.php
+// Masukkan parameter
+$stmt->bind_param(
+    "ssssss",
+    $nama,
+    $no_ic,
+    $email,
+    $tujuan,
+    $tarikh,
+    $tempoh
+);
+
+$stmt->execute();
+
 $stmt->close();
 $conn->close();
 
-header("Location: index.php");
+// Kembali ke index.php
+header("Location: index.php?papar=session&berjaya=1");
 exit();
 
 ?>
+
 

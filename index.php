@@ -2,164 +2,287 @@
 <?php
 session_start();
 
-// Ambil mesej daripada Session
-$mesej = $_SESSION['mesej'] ?? "";
-$jenis = $_SESSION['jenis'] ?? "";
+$conn = new mysqli("localhost", "root", "", "db_permohonan");
 
-// Ambil maklumat pemohon
-$pemohon = $_SESSION['pemohon'] ?? null;
+if ($conn->connect_error) {
+    die("Connection failed: " . $conn->connect_error);
+}
 
-// Padam Session selepas dipaparkan
-unset($_SESSION['mesej']);
-unset($_SESSION['jenis']);
-unset($_SESSION['pemohon']);
+$conn->set_charset("utf8mb4");
 
-// Ambil nama daripada Cookies
-$nama_cookie = $_COOKIE['nama_pemohon'] ?? "";
+// Data kosong secara default
+$data = [
+    'nama' => '',
+    'no_ic' => '',
+    'email' => '',
+    'tujuan' => '',
+    'tarikh' => '',
+    'tempoh' => ''
+];
+
+// Pilih sumber data
+$papar = $_GET['papar'] ?? '';
+
+if ($papar == 'session') {
+
+    if (isset($_SESSION['permohonan'])) {
+        $data = $_SESSION['permohonan'];
+    }
+
+} elseif ($papar == 'cookies') {
+
+    if (isset($_COOKIE['permohonan'])) {
+        $cookieData = json_decode($_COOKIE['permohonan'], true);
+
+        if (is_array($cookieData)) {
+            $data = array_merge($data, $cookieData);
+        }
+    }
+
+} elseif ($papar == 'mysql') {
+
+    $result = $conn->query(
+        "SELECT * FROM permohonan WHERE id = 1"
+    );
+
+    if ($result && $result->num_rows > 0) {
+        $data = $result->fetch_assoc();
+    }
+
+} elseif (isset($_SESSION['old'])) {
+
+    $data = $_SESSION['old'];
+
+}
+
+// Ambil mesej error
+$errors = $_SESSION['errors'] ?? [];
+$berjaya = $_GET['berjaya'] ?? '';
+
+unset($_SESSION['old']);
+unset($_SESSION['errors']);
+
+function paparData($value) {
+    return htmlspecialchars(
+        $value ?? '',
+        ENT_QUOTES,
+        'UTF-8'
+    );
+}
 ?>
 
 <!DOCTYPE html>
 <html lang="ms">
+
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Borang Permohonan</title>
+    <meta name="viewport"
+    content="width=device-width, initial-scale=1.0">
 
-    <!-- Bootstrap -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <title>Borang Permohonan Peminjaman Laptop</title>
 
-    <style>
-        body {
-            background-color: #eaf2e5;
-            font-family: Arial, sans-serif;
-        }
-
-        .container-box {
-            max-width: 650px;
-            margin: 50px auto;
-            padding: 30px;
-            background: white;
-            border-radius: 15px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
-        }
-
-        h2 {
-            color: #456b45;
-            text-align: center;
-            margin-bottom: 25px;
-        }
-
-        h5 {
-            color: #456b45;
-        }
-
-        .btn-submit {
-            background-color: #557c55;
-            color: white;
-        }
-
-        .btn-submit:hover {
-            background-color: #3e613e;
-            color: white;
-        }
-    </style>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    rel="stylesheet">
 </head>
 
 <body>
 
-<div class="container-box">
+<div class="container mt-4">
 
-    <h2>Borang Permohonan</h2>
+    <!-- Tiga butang sahaja -->
 
-    <!-- Paparan mesej -->
-    <?php if (!empty($mesej)) { ?>
+    <div class="d-flex justify-content-end gap-2 mb-4">
 
-        <div class="alert alert-<?php echo htmlspecialchars($jenis); ?>">
-            <h5><?php echo htmlspecialchars($mesej); ?></h5>
-            <?php if ($pemohon) { ?>
-                Data anda telah berjaya disimpan ke dalam sistem.
-            <?php } ?>
+        <a href="index.php?papar=session"
+        class="btn btn-primary">
+            Session
+        </a>
+
+        <a href="index.php?papar=cookies"
+        class="btn btn-success">
+            Cookies
+        </a>
+
+        <a href="index.php?papar=mysql"
+        class="btn btn-dark">
+            MySQL
+        </a>
+
+    </div>
+
+    <h2 class="text-center">
+        BORANG PERMOHONAN
+    </h2>
+
+    <h5 class="text-center mb-4">
+        Peminjaman Laptop
+    </h5>
+
+    <?php if ($berjaya == '1') { ?>
+
+        <div class="alert alert-success">
+            Permohonan berjaya disimpan!
         </div>
-
-        <!-- Paparan maklumat pemohon -->
-        <?php if ($pemohon) { ?>
-
-            <h5 class="mb-3">Maklumat Pemohon</h5>
-
-            <table class="table table-bordered">
-                <tr>
-                    <th>Nama</th>
-                    <td><?php echo htmlspecialchars($pemohon['nama']); ?></td>
-                </tr>
-
-                <tr>
-                    <th>No. Matrik</th>
-                    <td><?php echo htmlspecialchars($pemohon['matrik']); ?></td>
-                </tr>
-
-                <tr>
-                    <th>Kelas</th>
-                    <td><?php echo htmlspecialchars($pemohon['kelas']); ?></td>
-                </tr>
-
-                <tr>
-                    <th>Email</th>
-                    <td><?php echo htmlspecialchars($pemohon['email']); ?></td>
-                </tr>
-
-                <tr>
-                    <th>Nama Aktiviti</th>
-                    <td><?php echo htmlspecialchars($pemohon['aktiviti']); ?></td>
-                </tr>
-
-                <tr>
-                    <th>Sebab Permohonan</th>
-                    <td><?php echo htmlspecialchars($pemohon['sebab']); ?></td>
-                </tr>
-            </table>
-
-        <?php } ?>
 
     <?php } ?>
 
-    <!-- Borang permohonan -->
-    <form action="proses.php" method="POST">
+    <form action="proses.php" method="POST" novalidate>
+
+        <!-- Nama -->
 
         <div class="mb-3">
-            <label class="form-label">Nama Penuh</label>
-            <input type="text" name="nama" class="form-control"
-            value="<?php echo htmlspecialchars($nama_cookie); ?>" required>
+
+            <label class="form-label">
+                Nama Penuh
+                <span class="text-danger">*</span>
+            </label>
+
+            <input type="text"
+            name="nama"
+            class="form-control"
+            value="<?= paparData($data['nama']) ?>">
+
+            <?php if (isset($errors['nama'])) { ?>
+
+                <div class="text-danger">
+                    <?= $errors['nama'] ?>
+                </div>
+
+            <?php } ?>
+
         </div>
+
+        <!-- Nombor IC -->
 
         <div class="mb-3">
-            <label class="form-label">No. Matrik</label>
-            <input type="text" name="matrik" class="form-control" required>
+
+            <label class="form-label">
+                Nombor Kad Pengenalan
+                <span class="text-danger">*</span>
+            </label>
+
+            <input type="text"
+            name="no_ic"
+            class="form-control"
+            value="<?= paparData($data['no_ic']) ?>">
+
+            <?php if (isset($errors['no_ic'])) { ?>
+
+                <div class="text-danger">
+                    <?= $errors['no_ic'] ?>
+                </div>
+
+            <?php } ?>
+
         </div>
+
+        <!-- Email -->
 
         <div class="mb-3">
-            <label class="form-label">Kelas</label>
-            <input type="text" name="kelas" class="form-control" required>
+
+            <label class="form-label">
+                E-mel
+                <span class="text-danger">*</span>
+            </label>
+
+            <input type="text"
+            name="email"
+            class="form-control"
+            value="<?= paparData($data['email']) ?>">
+
+            <?php if (isset($errors['email'])) { ?>
+
+                <div class="text-danger">
+                    <?= $errors['email'] ?>
+                </div>
+
+            <?php } ?>
+
         </div>
+
+        <!-- Tujuan -->
 
         <div class="mb-3">
-            <label class="form-label">Email</label>
-            <input type="email" name="email" class="form-control" required>
+
+            <label class="form-label">
+                Tujuan Peminjaman
+                <span class="text-danger">*</span>
+            </label>
+
+            <textarea name="tujuan"
+            class="form-control"
+            rows="3"><?= paparData($data['tujuan']) ?></textarea>
+
+            <?php if (isset($errors['tujuan'])) { ?>
+
+                <div class="text-danger">
+                    <?= $errors['tujuan'] ?>
+                </div>
+
+            <?php } ?>
+
         </div>
+
+        <!-- Tarikh -->
 
         <div class="mb-3">
-            <label class="form-label">Nama Aktiviti</label>
-            <input type="text" name="aktiviti" class="form-control" required>
+
+            <label class="form-label">
+                Tarikh Peminjaman
+                <span class="text-danger">*</span>
+            </label>
+
+            <input type="text"
+            name="tarikh"
+            class="form-control"
+            placeholder="YYYY-MM-DD"
+            value="<?= paparData($data['tarikh']) ?>">
+
+            <?php if (isset($errors['tarikh'])) { ?>
+
+                <div class="text-danger">
+                    <?= $errors['tarikh'] ?>
+                </div>
+
+            <?php } ?>
+
         </div>
+
+        <!-- Tempoh -->
 
         <div class="mb-3">
-            <label class="form-label">Sebab Permohonan</label>
-            <textarea name="sebab" class="form-control" rows="4" required></textarea>
+
+            <label class="form-label">
+                Tempoh Peminjaman
+                <span class="text-danger">*</span>
+            </label>
+
+            <input type="text"
+            name="tempoh"
+            class="form-control"
+            placeholder="Contoh: 3 hari"
+            value="<?= paparData($data['tempoh']) ?>">
+
+            <?php if (isset($errors['tempoh'])) { ?>
+
+                <div class="text-danger">
+                    <?= $errors['tempoh'] ?>
+                </div>
+
+            <?php } ?>
+
         </div>
 
-        <button type="submit" class="btn btn-submit w-100">
-            Hantar Permohonan
-        </button>
+        <!-- Submit -->
+
+        <div class="d-grid mb-4">
+
+            <button type="submit" class="btn btn-primary">
+                Submit
+            </button>
+
+        </div>
 
     </form>
 
